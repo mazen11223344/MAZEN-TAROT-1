@@ -1,0 +1,189 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>TAROT MAZEN</title>
+<style>
+:root{--g:#c9a45c;--ink:#efe6cf;--w:30vw}*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#07130f;color:var(--ink);font:16px/1.8 sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:var(--ink);background:#143328;border:1px solid #c9a45c66;border-radius:12px;padding:8px 12px;min-height:44px}
+header,nav,.row{display:flex;gap:6px;padding:8px;align-items:center}header b{flex:1;color:var(--g);font:600 24px serif}
+nav button{flex:1}.on{background:#2f7d5f;border-color:var(--g)}
+section{flex:1;min-height:0;overflow:auto;padding:8px;display:none}section.on{display:flex;flex-direction:column;background:none}
+.row{flex-wrap:wrap;justify-content:center}.row input{flex:1;min-width:0}
+h3{color:var(--g);margin:8px 0 2px;font:600 20px serif}
+.cards{display:flex;gap:8px;overflow-x:auto;flex-shrink:0;padding:4px}
+.card{position:relative;flex:0 0 var(--w);height:calc(var(--w)*1.72);width:var(--w);border-radius:9px;overflow:hidden;background:#f3ead2;border:3px solid #f3ead2}
+.card img{width:100%;height:100%;display:block;pointer-events:none}.card.rev img{transform:rotate(180deg)}
+.card.back{background:repeating-linear-gradient(45deg,#c9a45c44 0 2px,#0d2a3a 2px 11px);border-color:var(--g)}
+.card.new{animation:in .6s}@keyframes in{from{transform:translateY(-40px) rotateY(90deg);opacity:0}}
+.msg{white-space:pre-wrap;background:#ffffff0d;border-radius:14px;padding:10px 14px;margin:6px 0}.me{background:#2f7d5f55}
+#table{flex:1;position:relative;overflow:hidden;touch-action:none;border:1px solid var(--g);border-radius:16px;background:radial-gradient(#174a38,#09221a)}
+#table .card{position:absolute}
+#shuf{position:fixed;inset:0;z-index:9;background:#000b;display:none}#shuf.on{display:block}
+#shuf .card{position:absolute;left:calc(50% - var(--w)/2);top:30%;animation:mix .5s ease-in-out 4 alternate}
+@keyframes mix{to{transform:translateX(var(--x)) rotate(var(--r))}}
+#grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#grid figure{margin:0;text-align:center;width:var(--w)}
+dialog{background:#0b1f18;color:var(--ink);border:1px solid var(--g);border-radius:18px;width:92vw;max-height:90vh}dialog::backdrop{background:#000c}
+dialog label{display:block;margin:8px 0}dialog label>*{width:100%}#big{--w:66vw;margin:auto}
+</style>
+<header><button id="menu">☰</button><b dir="ltr">TAROT MAZEN</b><button id="stop">إيقاف الصوت</button></header>
+<section id="read" class="on">
+ <div id="start" class="row"><input id="story" placeholder="احكِ وضعك أو سؤالك (اختياري)"><button id="go">اخلط وافتح قراءة كاملة</button></div>
+ <div id="log"></div><div id="quick" class="row"></div>
+ <div class="row"><input id="q" placeholder="تابع الحديث مع القارئ"><button id="send">إرسال</button></div>
+</section>
+<section id="free"><div class="row"><button id="mix">خلط وقص</button><button id="flip">قلب الرزمة</button><button id="clear">جمع الأوراق</button><button id="ask">اسأل القارئ</button></div><div id="table"></div></section>
+<section id="dict"><div class="row"><input id="search" placeholder="ثلاثة الكؤوس، الإمبراطورة…"><button id="daily">ورقة اليوم</button></div><div id="grid"></div></section>
+<section id="hist"></section>
+<nav><button data-t="read" class="on">القارئ</button><button data-t="free">الطاولة</button><button data-t="dict">القاموس</button><button data-t="hist">السجل</button></nav>
+<div id="shuf"></div>
+<dialog id="view"><div id="big"></div><p id="info" style="white-space:pre-wrap"></p><button id="x">إغلاق</button></dialog>
+<dialog id="set"><h3>الإعدادات</h3><label>المزوّد<select id="prov"><option value="anthropic">Anthropic</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option></select></label>
+<label>مفتاح API<input id="key" type="password" dir="ltr"></label><label>النموذج<input id="model" list="ml" dir="ltr"><datalist id="ml"></datalist></label>
+<label>القراءة بالصوت<select id="voice"><option value="">متوقفة</option><option value="1">مفعّلة</option></select></label>
+<button id="fetch">جلب النماذج</button> <button id="save">حفظ وإغلاق</button><p id="st"></p></dialog>
+<script>
+const MAJ=`الأحمق|بداية جديدة وعفوية|تهور وتردد
+الساحر|إرادة ومهارة وتحقيق|خداع أو طاقة مهدورة
+الكاهنة العليا|حدس وحكمة باطنة|أسرار وتجاهل للحدس
+الإمبراطورة|خصوبة ووفرة ورعاية|اتكالية أو ركود
+الإمبراطور|سلطة ونظام واستقرار|تسلط أو فوضى
+الكاهن الأعظم|تقاليد وتعلّم وإرشاد|تمرد على المألوف
+العشاق|حب وانسجام وخيار مهم|خلاف أو خيار خاطئ
+العربة|عزيمة وانتصار|فقدان السيطرة
+القوة|شجاعة وصبر ولطف|شك بالنفس
+الناسك|تأمل وبحث عن الحقيقة|عزلة زائدة
+عجلة الحظ|تحول وقدر وفرصة|تأخير وحظ معاكس
+العدالة|إنصاف وحقيقة ومسؤولية|ظلم أو تهرّب
+الرجل المعلّق|تضحية ونظرة جديدة|مماطلة وجمود
+الموت|نهاية مرحلة وتجدد|مقاومة التغيير
+الاعتدال|توازن وصبر|إفراط وعدم انسجام
+الشيطان|تعلّق وقيود وإغراء|تحرر من القيود
+البرج|تغيير مفاجئ وانكشاف|تأجيل الانهيار
+النجمة|أمل وشفاء وإلهام|إحباط وفقدان الثقة
+القمر|غموض وأحلام ومخاوف|انجلاء الوهم
+الشمس|فرح ونجاح ووضوح|فرح مؤجل
+الحساب|صحوة وقرار مصيري|لوم الذات
+العالم|اكتمال وإنجاز|أمر لم يكتمل بعد`.split("\n").map(l=>l.split("|"));
+const SUITS=[["العصي","الطموح والعمل (النار)","🜂"],["الكؤوس","العاطفة والعلاقات (الماء)","🏆"],["السيوف","الفكر والصراع (الهواء)","⚔"],["العملات","المال والعمل المادي (الأرض)","⛤"]];
+const RANKS="آس اثنان ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة غلام فارس ملكة ملك".split(" ");
+const MIN=`شرارة إلهام وانطلاقة|تأخّر أو حماس خامد
+تخطيط ونظرة للمستقبل|خوف من المجهول
+توسّع وانتظار ثمار الجهد|عراقيل وتأخير
+احتفال واستقرار في البيت|توتر عائلي أو فرح ناقص
+منافسة واحتكاك|تجنّب النزاع أو صراع داخلي
+نصر وتقدير أمام الناس|غرور أو غياب التقدير
+دفاع وثبات على الموقف|إرهاق واستسلام
+سرعة وأخبار متلاحقة|تعطّل وتسرّع
+صمود رغم التعب|ارتياب وإنهاك
+حمل ثقيل ومسؤوليات|التخفف من العبء أو الانهيار تحته
+حماس لاكتشاف جديد|تشتت وأخبار مخيبة
+مغامرة واندفاع|تهور ونفاد صبر
+ثقة وجاذبية وحيوية|غيرة أو فقدان الثقة
+قيادة ورؤية|تسلط وقرارات متسرعة
+حب جديد وفيض مشاعر|مشاعر مكبوتة
+شراكة وانجذاب متبادل|خلاف أو انفصال
+صداقة واحتفال|إفراط أو قيل وقال
+ملل وتجاهل لعرض متاح|انتباه لفرص جديدة
+حزن على ما فُقد|تعافٍ وقبول
+حنين وذكريات الطفولة|التعلق بالماضي
+خيارات كثيرة وأوهام|وضوح واختيار
+رحيل بحثاً عن معنى أعمق|خوف من المغادرة
+أمنية تتحقق ورضا|طمع أو رضا زائف
+سعادة أسرية وانسجام|تفكك أو توقعات مخيبة
+رسالة عاطفية وخيال|حساسية زائدة
+عرض رومانسي وشاعرية|مزاجية ووعود فارغة
+تعاطف وحدس|إرهاق عاطفي
+حكمة واتزان المشاعر|تلاعب أو برود
+وضوح وحقيقة حاسمة|تشوش وسوء فهم
+حيرة وقرار مؤجل|انكشاف المعلومات والحسم
+ألم القلب وفراق|التئام الجرح
+راحة واستشفاء|عودة للنشاط أو إنهاك
+انتصار بثمن وخصومة|مصالحة أو ضغينة
+انتقال نحو هدوء أفضل|عجز عن تجاوز الماضي
+حيلة وتصرف خفي|اعتراف وانكشاف
+شعور بالعجز والتقيد|تحرر ورؤية المخرج
+قلق وأرق|انفراج الهم
+نهاية مؤلمة وقاع|نهوض وتعافٍ
+فضول ويقظة|نميمة وتسرّع بالكلام
+اندفاع حازم|عدوانية وتهور
+استقلال وصراحة وبصيرة|قسوة ومرارة
+عقل ومنطق وسلطة عادلة|استبداد بالرأي
+فرصة مالية ملموسة|فرصة ضائعة
+موازنة الالتزامات|فوضى وضغط مالي
+عمل جماعي وإتقان|ضعف التعاون
+ادخار وتمسّك بالأمان|بخل أو تبذير
+ضيق مادي وشعور بالإقصاء|تعافٍ وعون
+كرم وأخذ وعطاء متوازن|ديون أو عطاء مشروط
+صبر وانتظار الحصاد|استعجال وجهد بلا عائد
+اجتهاد وتعلّم حرفة|إهمال أو كمالية
+استقلال ورفاه بعد تعب|مظاهر وتبعية مالية
+ثروة وإرث واستقرار العائلة|خسارة أو خلاف على المال
+دراسة وخبر عملي|تسويف
+مثابرة وموثوقية|ركود وملل
+رعاية عملية ووفرة|إهمال النفس أو القلق المادي
+نجاح مادي وحكمة|جشع أو عناد`.split("\n").map(l=>l.split("|"));
+
+const $=id=>document.getElementById(id),load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch(e){return d}},keep=(k,v)=>localStorage[k]=JSON.stringify(v);
+function card(i){if(i<22)return{name:MAJ[i][0],up:MAJ[i][1],down:MAJ[i][2]};const s=SUITS[(i-22)/14|0],m=MIN[i-22];return{name:RANKS[(i-22)%14]+" "+s[0],up:m[0],down:m[1]}}
+const label=c=>card(c.id).name+(c.rev?" (مقلوبة)":" (معتدلة)"),meaning=c=>card(c.id)[c.rev?"down":"up"];
+const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+let cfg=load("cfg",{prov:"anthropic",model:"claude-sonnet-5-5",key:"",voice:""}),log=load("log",[]),deck=[],table=[],up=false,sess=null,busy=false;
+function mix(){for(let k=0;k<7;k++){const m=(deck.length>>2)+rnd((deck.length>>1)+1);let a=deck.slice(0,m),b=deck.slice(m);if(rnd(2)){b.reverse();b.forEach(c=>c.rev=!c.rev)}const o=[];while(a.length||b.length){const s=rnd(a.length+b.length)<a.length?a:b;o.push(...s.splice(0,1+rnd(3)))}const cut=rnd(o.length||1);deck=o.slice(cut).concat(o.slice(0,cut))}}
+const fresh=()=>{deck=[...Array(78).keys()].map(id=>({id,rev:false}));table=[];up=false;mix()};
+const animate=()=>new Promise(done=>{const s=$("shuf");for(let i=0;i<16;i++){const d=el({},false);d.style.setProperty("--x",(i%2?22:-22)+"vw");d.style.setProperty("--r",(i%2?9:-9)+"deg");d.style.animationDelay=i*25+"ms";s.append(d)}s.className="on";setTimeout(()=>{s.className="";s.innerHTML="";done()},2500)});
+function el(c,face){const d=document.createElement("div");d.className="card"+(face?(c.rev?" rev":""):" back");if(face)d.innerHTML=`<img src="cards/${c.id}.jpg" alt="${card(c.id).name}" loading="lazy">`;return d}
+function show(c,extra=""){const b=$("big");b.replaceChildren(el(c,true));const k=card(c.id);$("info").textContent=c.rev===undefined?`${k.name}\n\nمعتدلة: ${k.up}\n\nمقلوبة: ${k.down}`:`${label(c)}\n${meaning(c)}${extra}`;$("view").showModal()}
+// الاتصال يمر عبر أندرويد لتجنب قيود المتصفح
+const waits={};let n=0;window.onNative=(id,code,b64)=>{const t=new TextDecoder().decode(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));waits[id]({code,t});delete waits[id]};
+function api(path,body){const bases={openai:"https://api.openai.com/v1",openrouter:"https://openrouter.ai/api/v1",groq:"https://api.groq.com/openai/v1",anthropic:"https://api.anthropic.com/v1"};
+ const h=cfg.prov==="anthropic"?{"x-api-key":cfg.key,"anthropic-version":"2023-06-01"}:{Authorization:"Bearer "+cfg.key};
+ return new Promise((ok,no)=>{const id=++n;waits[id]=({code,t})=>{if(code<200||code>299)return no(Error(code+" "+t.slice(0,200)));try{ok(JSON.parse(t))}catch(e){no(e)}};Native.request(id,bases[cfg.prov]+path,JSON.stringify(h),body?JSON.stringify(body):"")})}
+const AXES=[["الصورة العامة",2],["العاطفة",3],["العمل",3],["المال",2],["الصحة والطاقة",2],["النصيحة",1]];
+const SYS=`أنت قارئ تاروت متمرّس يجلس مع السائل وجهاً لوجه. تكلّم بلهجته. لا تشرح الأوراق واحدة واحدة ولا تعرّفها: انسج منها قصة قصيرة عن حياته هو، واذكر اسم الورقة عرضاً فقط. في القراءة الكاملة: لكل محور عنوان وفقرة من 2 إلى 4 جمل، ثم خلاصة بسطرين. في المتابعة أكمل القصة نفسها دون تكرار. محور الصحة طاقة وإرهاق وتوازن نفسي للتأمل فقط، لا تشخيص ولا نصائح طبية. قدّم كل شيء كاحتمال للتأمل لا كتنبؤ مؤكد، ولا تخترع أوراقاً. إذا احتاج موضوع تفصيلاً ولم تُسحب له أوراق جديدة في رسالة السائل، فاكتب فقط [MORE: اسم المحور] وسيسحب التطبيق ورقتين ويرسلهما لك.`;
+function section(g){const h=document.createElement("h3");h.textContent=g.axis;const r=document.createElement("div");r.className="cards";g.cards.forEach(c=>{const d=el(c,true);d.classList.add("new");d.onclick=()=>show(c);r.append(d)});$("log").append(h,r);r.scrollIntoView()}
+function say(t,me){const d=document.createElement("div");d.className="msg"+(me?" me":"");d.textContent=t;$("log").append(d);d.scrollIntoView();return d}
+function deal(axis,count){const g={axis,cards:deck.splice(0,count)};if(g.cards.length){sess.items.push(g);section(g)}return g}
+const list=g=>g.axis+": "+g.cards.map(label).join("، ");
+const speak=t=>{if(cfg.voice)Native.speak(t)};
+async function talk(prompt,visible,cards,depth=0){busy=true;if(visible){say(visible,true);sess.items.push({me:visible})}
+ const wait=say("القارئ يتأمل الأوراق…");let text;
+ try{if(!cfg.key)text=(cards||[]).map(g=>g.axis+"\n"+g.cards.map(c=>"• "+label(c)+": "+meaning(c)).join("\n")).join("\n\n")||"أضف مفتاح API من ☰ ليتابع القارئ قصتك، أو استخدم أزرار التفصيل.";
+  else{const msgs=[...sess.msgs,{role:"user",content:prompt}],a=cfg.prov==="anthropic";
+   const r=await api(a?"/messages":"/chat/completions",a?{model:cfg.model,max_tokens:4000,system:SYS,messages:msgs}:{model:cfg.model,messages:[{role:"system",content:SYS},...msgs]});
+   text=a?r.content.map(b=>b.text||"").join(""):r.choices[0].message.content;sess.msgs=[...msgs,{role:"assistant",content:text}]}
+ }catch(e){wait.textContent="تعذّر الاتصال. تحقق من الإنترنت والمفتاح والنموذج من ☰ ثم أعد المحاولة.\n"+e.message;busy=false;return}
+ const more=text.match(/\[MORE:\s*([^\]]+)\]/),clean=text.replace(/\[MORE:[^\]]*\]/g,"").trim();
+ if(clean){wait.textContent=clean;sess.items.push({text:clean});speak(clean)}else wait.remove();
+ keep("log",log);if(more&&!depth){const g=deal(more[1],2);await talk("سحبت لك أوراقاً إضافية. "+list(g)+". أكمل.",null,[g],1)}busy=false}
+async function reading(){if(busy)return;busy=true;Native.stop();const q=$("story").value.trim();fresh();$("log").innerHTML="";sess={date:new Date().toLocaleString("ar"),q,items:[],msgs:[]};log=[sess,...log].slice(0,30);
+ await animate();const g=AXES.map(a=>deal(...a));$("log").scrollIntoView();$("start").style.display="none";quick();
+ await talk(`${q?"وضعي: "+q:"أريد قراءة عامة."}\nالأوراق:\n${g.map(list).join("\n")}`,null,g)}
+async function detail(axis){if(busy||!sess)return;busy=true;await animate();const g=deal(axis,3);await talk(`فصّل ${axis} أكثر. سحبت لها: ${g.cards.map(label).join("، ")}.`,"فصّل "+axis,[g])}
+function quick(){const q=$("quick");q.innerHTML="";const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;q.append(b)};
+ AXES.slice(1,5).forEach(a=>add("فصّل "+a[0],()=>detail(a[0])));add("اختصرها لي",()=>{if(!busy)talk("اختصر لي القراءة كلها في خمسة أسطر.","اختصرها لي")});add("قراءة جديدة",()=>{if(!busy){$("start").style.display="";$("log").innerHTML=q.innerHTML="";sess=null}})}
+function send(){const t=$("q").value.trim();if(!t||busy)return;$("q").value="";if(!sess){sess={date:new Date().toLocaleString("ar"),q:t,items:[],msgs:[]};log.unshift(sess)}talk(t,t)}
+// الطاولة الحرة
+function render(){const T=$("table");T.innerHTML="";const W=innerWidth*.3,H=W*1.72,px=T.clientWidth-W-8,py=T.clientHeight-H-8;
+ const put=(c,x,y,face)=>{const d=el(c,face);d.style.left=x+"px";d.style.top=y+"px";T.append(d);return d};
+ if(deck.length){const top=up?deck[deck.length-1]:deck[0];put(top,px,py,up).onpointerdown=e=>{const c=up?deck.pop():deck.shift();Object.assign(c,{x:px,y:py,face:up});table.push(c);drag(e,c,true)}}
+ table.forEach(c=>put(c,c.x,c.y,c.face).onpointerdown=e=>drag(e,c,false));
+ function drag(e,c,fromDeck){e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=c.x,oy=c.y,t0=Date.now();let moved=false;
+  table.splice(table.indexOf(c),1);table.push(c);render();
+  onpointermove=m=>{const dx=m.clientX-sx,dy=m.clientY-sy;if(Math.hypot(dx,dy)>10)moved=true;if(moved){c.x=Math.max(0,Math.min(T.clientWidth-W,ox+dx));c.y=Math.max(0,Math.min(T.clientHeight-H,oy+dy));render()}};
+  onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;
+   if(!moved){if(fromDeck){c.x=px-W-8}else if(Date.now()-t0>500)c.face=false;else if(!c.face)c.face=true;else show(c)}
+   else if(Math.abs(c.x-px)<W/2&&Math.abs(c.y-py)<H/2){table.pop();up?deck.push(c):deck.unshift(c)}render()}}}
+function tab(t){document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===t));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));if(t==="free")render();if(t==="dict")search();if(t==="hist")history_()}
+function history_(){const h=$("hist");h.innerHTML=log.length?"":"لا توجد قراءات محفوظة بعد.";log.forEach(s=>{const b=document.createElement("button");b.textContent=s.date+" · "+(s.q||"قراءة عامة");b.style.cssText="margin:4px 0;flex-shrink:0";b.onclick=()=>{if(busy)return;sess=s;$("log").innerHTML="";$("start").style.display="none";s.items.forEach(i=>i.cards?section(i):say(i.me||i.text,!!i.me));quick();tab("read")};h.append(b)})}
+const norm=t=>t.replace(/[\u064B-\u065F]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").split(/\s+/).filter(Boolean).map(w=>w.replace(/^ال/,"")).filter(w=>w!=="ورقه").map(w=>({"ثلاث":"ثلاثه","تلات":"ثلاثه","تلاته":"ثلاثه","اربع":"اربعه","خمس":"خمسه","ست":"سته","سبع":"سبعه","تسع":"تسعه","عشر":"عشره","كاس":"كؤوس","سيف":"سيوف","عصا":"عصي"}[w]||w));
+function search(){const q=norm($("search").value);$("grid").replaceChildren(...[...Array(78).keys()].filter(i=>{const x=norm(card(i).name);return q.every(w=>x.some(y=>y.startsWith(w)))}).map(id=>{const f=document.createElement("figure");f.append(el({id},true),card(id).name);f.onclick=()=>show({id});return f}))}
+window.back=()=>{const d=document.querySelector("dialog[open]");if(d){d.close();return true}if(!$("read").classList.contains("on")){tab("read");return true}return false};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$("go").onclick=reading;$("send").onclick=send;$("stop").onclick=()=>Native.stop();$("x").onclick=()=>$("view").close();
+$("mix").onclick=async()=>{await animate();mix();render()};$("flip").onclick=()=>{up=!up;render()};$("clear").onclick=()=>{fresh();render()};
+$("ask").onclick=()=>{const open=table.filter(c=>c.face);if(!open.length||busy)return;tab("read");if(!sess){sess={date:new Date().toLocaleString("ar"),q:"طاولتي",items:[],msgs:[]};log.unshift(sess);$("log").innerHTML=""}const g={axis:"أوراق طاولتي",cards:open.map(c=>({id:c.id,rev:c.rev}))};sess.items.push(g);section(g);talk("فتحت هذه الأوراق بنفسي. "+list(g)+". ماذا تحكي؟",null,[g])};
+$("search").oninput=search;$("daily").onclick=()=>{const d=new Date();show({id:(d.getFullYear()*372+d.getMonth()*31+d.getDate())*37%78})};
+const form=()=>{cfg={prov:$("prov").value,model:$("model").value.trim(),key:$("key").value.trim(),voice:$("voice").value};keep("cfg",cfg)};
+$("menu").onclick=()=>{for(const k of["prov","model","key","voice"])$(k).value=cfg[k];$("set").showModal()};$("save").onclick=()=>{form();$("set").close()};
+$("prov").onchange=()=>{$("model").value=$("prov").value==="anthropic"?"claude-sonnet-5-5":"";$("key").value=""};
+$("fetch").onclick=async()=>{form();try{const r=await api("/models");$("ml").replaceChildren(...r.data.map(m=>new Option(m.id)));$("st").textContent="امسح خانة النموذج واختر من القائمة"}catch(e){$("st").textContent=e.message}};
+fresh();
+</script></html>
