@@ -1,20 +1,19 @@
 name: Build APK
+
 on: [push, workflow_dispatch]
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o *.zip
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: actions/cache@v4
-        with: { path: TarotAI/app/src/main/assets/cards, key: cards-960-v1 }
+        with: { path: app/src/main/assets/cards, key: cards-960-v1 }
       - run: python3 fetch_cards.py
-        working-directory: TarotAI
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: gradle :app:assembleRelease --no-daemon
-        working-directory: TarotAI
       - uses: actions/upload-artifact@v4
-        with: { name: TAROT-MAZEN-apk, path: TarotAI/app/build/outputs/apk/release/app-release.apk }
+        with: { name: TAROT-MAZEN-apk, path: app/build/outputs/apk/release/app-release.apk }
